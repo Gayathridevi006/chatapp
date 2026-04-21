@@ -1,0 +1,596 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relay — Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet" />
+  <style>
+    :root, [data-theme="dark"] {
+      --bg:          #0f0f11;
+      --surface:     #18181c;
+      --surface2:    #1f1f24;
+      --border:      #2a2a30;
+      --muted:       #3e3e48;
+      --text:        #e8e8ee;
+      --subtext:     #888896;
+      --accent:      #7c6af7;
+      --accent-hi:   #a99aff;
+      --accent-lo:   rgba(124,106,247,.13);
+      --accent-ring: rgba(124,106,247,.35);
+      --green:       #4ade80;
+      --danger:      #f87171;
+      --shadow:      0 4px 24px rgba(0,0,0,.45);
+    }
+    [data-theme="light"] {
+      --bg:          #f4f4f6;
+      --surface:     #ffffff;
+      --surface2:    #f0f0f4;
+      --border:      #e0e0e8;
+      --muted:       #c0c0cc;
+      --text:        #18181c;
+      --subtext:     #666674;
+      --accent:      #5b4ee8;
+      --accent-hi:   #7c6af7;
+      --accent-lo:   rgba(91,78,232,.10);
+      --accent-ring: rgba(91,78,232,.30);
+      --green:       #22c55e;
+      --danger:      #ef4444;
+      --shadow:      0 4px 24px rgba(0,0,0,.10);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; background: var(--bg); color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: 14px;
+      -webkit-font-smoothing: antialiased; transition: background .2s, color .2s;
+    }
+    #app { display: flex; height: 100vh; overflow: hidden; }
+    #sidebar {
+      width: 220px; background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; flex-shrink: 0; transition: background .2s, border-color .2s;
+    }
+    .sidebar-header {
+      padding: 18px 16px 14px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .wordmark { font-family: 'DM Mono', monospace; font-weight: 500; font-size: 15px; letter-spacing: .04em; }
+    .wordmark span { color: var(--accent); }
+    #theme-btn {
+      width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface2); cursor: pointer; display: flex; align-items: center;
+      justify-content: center; color: var(--subtext);
+      transition: background .15s, color .15s; flex-shrink: 0;
+    }
+    #theme-btn:hover { background: var(--border); color: var(--text); }
+    #theme-btn svg { width: 14px; height: 14px; }
+    .icon-sun { display: none; }
+    .icon-moon { display: block; }
+    [data-theme="light"] .icon-sun { display: block; }
+    [data-theme="light"] .icon-moon { display: none; }
+    .sidebar-section { padding: 12px 16px 6px; }
+    .sidebar-section-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+    }
+    .sidebar-section-title {
+      font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--subtext);
+    }
+    #new-room-btn {
+      width: 20px; height: 20px; border-radius: 5px; border: 1px solid var(--border);
+      background: transparent; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; color: var(--subtext); transition: background .15s, color .15s;
+    }
+    #new-room-btn:hover { background: var(--accent-lo); color: var(--accent); }
+    #new-room-btn svg { width: 12px; height: 12px; }
+    #room-list { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+    #room-list li {
+      display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px;
+      font-size: 13px; cursor: pointer; color: var(--subtext);
+      transition: background .12s, color .12s; user-select: none;
+    }
+    #room-list li:hover { background: var(--surface2); color: var(--text); }
+    #room-list li.active { background: var(--accent-lo); color: var(--accent-hi); font-weight: 500; }
+    .room-hash { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); flex-shrink: 0; }
+    #room-list li.active .room-hash { color: var(--accent); }
+    #new-room-form { display: none; margin: 6px 0 4px; gap: 6px; }
+    #new-room-form.open { display: flex; }
+    #new-room-input {
+      flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+      padding: 5px 8px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 12px;
+      outline: none; transition: border-color .2s; min-width: 0;
+    }
+    #new-room-input:focus { border-color: var(--accent); }
+    #new-room-input::placeholder { color: var(--muted); }
+    #new-room-submit {
+      width: 28px; height: 28px; border-radius: 6px; background: var(--accent);
+      border: none; cursor: pointer; color: #fff; display: flex; align-items: center;
+      justify-content: center; flex-shrink: 0; transition: background .15s;
+    }
+    #new-room-submit:hover { background: var(--accent-hi); }
+    #new-room-submit svg { width: 12px; height: 12px; }
+    #new-room-error { font-size: 11px; color: var(--danger); padding: 2px 2px 4px; min-height: 16px; }
+    #user-list { list-style: none; display: flex; flex-direction: column; gap: 3px; }
+    #user-list li {
+      display: flex; align-items: center; gap: 7px; padding: 3px 8px;
+      border-radius: 6px; font-size: 12px; transition: background .12s;
+    }
+    #user-list li:hover { background: var(--surface2); }
+    .online-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green); box-shadow: 0 0 5px var(--green); flex-shrink: 0;
+    }
+    .you-badge {
+      margin-left: auto; font-size: 9px; text-transform: uppercase; letter-spacing: .06em;
+      color: var(--accent); background: var(--accent-lo); padding: 1px 5px; border-radius: 4px;
+    }
+    .sidebar-footer {
+      margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--subtext);
+    }
+    .sidebar-footer strong { color: var(--accent-hi); font-weight: 500; }
+    #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    #topbar {
+      height: 52px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 20px; gap: 10px; flex-shrink: 0;
+      background: var(--surface); transition: background .2s, border-color .2s;
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--muted);
+      transition: background .4s, box-shadow .4s;
+    }
+    .status-dot.connected { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    #topbar-room { font-weight: 500; font-size: 14px; }
+    #topbar-count { margin-left: auto; font-size: 12px; color: var(--subtext); }
+    #messages {
+      flex: 1; overflow-y: auto; padding: 20px;
+      display: flex; flex-direction: column; gap: 2px; scroll-behavior: smooth;
+    }
+    #messages::-webkit-scrollbar { width: 4px; }
+    #messages::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+    .msg {
+      display: flex; gap: 10px; padding: 5px 10px; border-radius: 8px;
+      transition: background .1s; animation: fadeSlideIn .15s ease-out both;
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .msg:hover { background: rgba(128,128,128,.06); }
+    .msg.mine { flex-direction: row-reverse; }
+    .msg.mine .msg-body { align-items: flex-end; }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 8px; display: flex;
+      align-items: center; justify-content: center;
+      font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500;
+      flex-shrink: 0; margin-top: 2px;
+    }
+    .msg-body { display: flex; flex-direction: column; gap: 2px; max-width: 68%; }
+    .msg-meta { display: flex; align-items: baseline; gap: 8px; }
+    .msg.mine .msg-meta { flex-direction: row-reverse; }
+    .msg-author { font-size: 12px; font-weight: 500; color: var(--subtext); }
+    .msg-time { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); }
+    .msg-bubble {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 12px; line-height: 1.55; word-break: break-word;
+      font-size: 14px; color: var(--text); transition: background .2s, border-color .2s;
+    }
+    .msg.mine .msg-bubble { background: var(--accent-lo); border-color: var(--accent-ring); }
+    .msg-system { text-align: center; padding: 5px 0; animation: fadeSlideIn .15s ease-out both; }
+    .msg-system span {
+      font-size: 11px; color: var(--subtext); background: var(--surface);
+      border: 1px solid var(--border); padding: 2px 10px; border-radius: 20px;
+      transition: background .2s, border-color .2s;
+    }
+    .date-divider { text-align: center; padding: 12px 0 4px; }
+    .date-divider span {
+      font-size: 10px; text-transform: uppercase; letter-spacing: .1em;
+      color: var(--muted); font-family: 'DM Mono', monospace;
+    }
+    #empty-state {
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; color: var(--subtext); padding: 40px; text-align: center;
+    }
+    #empty-state.visible { display: flex; }
+    #empty-state svg { opacity: .25; }
+    #empty-state p { font-size: 13px; }
+    #typing-row { min-height: 22px; padding: 0 20px 4px; display: flex; align-items: center; }
+    #typing-text {
+      font-size: 12px; color: var(--subtext); font-style: italic;
+      display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity .2s;
+    }
+    #typing-text.visible { opacity: 1; }
+    .typing-dots { display: flex; gap: 3px; }
+    .typing-dots span {
+      width: 5px; height: 5px; background: var(--subtext);
+      border-radius: 50%; animation: bounce 1.2s infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: .2s; }
+    .typing-dots span:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-4px); } }
+    #input-area { padding: 0 16px 16px; flex-shrink: 0; }
+    #input-form {
+      display: flex; gap: 8px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 8px 8px 14px; align-items: flex-end;
+      transition: border-color .2s, background .2s;
+    }
+    #input-form:focus-within { border-color: var(--accent); }
+    #msg-input {
+      flex: 1; background: transparent; border: none; outline: none; color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: 14px; line-height: 1.5;
+      resize: none; max-height: 120px; min-height: 24px; overflow-y: auto;
+    }
+    #msg-input::placeholder { color: var(--muted); }
+    #send-btn {
+      width: 32px; height: 32px; border-radius: 8px; background: var(--accent);
+      border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: background .15s, transform .1s; color: #fff;
+    }
+    #send-btn:hover { background: var(--accent-hi); }
+    #send-btn:active { transform: scale(.92); }
+    #send-btn:disabled { background: var(--muted); cursor: not-allowed; }
+    #send-btn svg { width: 16px; height: 16px; }
+    #modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center; z-index: 100;
+    }
+    #modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 32px 28px; width: 340px; box-shadow: var(--shadow);
+      animation: modalIn .2s cubic-bezier(.2,0,.2,1.2) both;
+      transition: background .2s, border-color .2s;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(.92) translateY(12px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-logo { font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500; margin-bottom: 6px; }
+    .modal-logo span { color: var(--accent); }
+    .modal-sub { color: var(--subtext); font-size: 13px; margin-bottom: 24px; line-height: 1.5; }
+    .modal-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--subtext); margin-bottom: 6px; }
+    #name-input {
+      width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; color: var(--text); font-family: 'DM Sans', sans-serif;
+      font-size: 14px; outline: none; transition: border-color .2s, background .2s;
+    }
+    #name-input:focus { border-color: var(--accent); }
+    #name-input::placeholder { color: var(--muted); }
+    #name-error { font-size: 12px; color: var(--danger); margin-top: 6px; min-height: 16px; }
+    #join-btn {
+      width: 100%; margin-top: 16px; background: var(--accent); color: #fff;
+      border: none; border-radius: 8px; padding: 11px;
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+      cursor: pointer; transition: background .15s;
+    }
+    #join-btn:hover { background: var(--accent-hi); }
+    @media (max-width: 600px) { #sidebar { display: none; } }
+  </style>
+</head>
+<body>
+<div id="modal-backdrop">
+  <div id="modal">
+    <div class="modal-logo">relay<span>.</span></div>
+    <p class="modal-sub">Instant messaging, no sign-up required. Pick a name and jump in.</p>
+    <div class="modal-label">Your name</div>
+    <input id="name-input" type="text" maxlength="24" placeholder="e.g. alex" autocomplete="off" autofocus />
+    <div id="name-error"></div>
+    <button id="join-btn">Join the room →</button>
+  </div>
+</div>
+
+<div id="app">
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <div class="wordmark">relay<span>.</span></div>
+      <button id="theme-btn" title="Toggle theme" aria-label="Toggle light/dark theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="5"/>
+          <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+          <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+      </button>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-section-header">
+        <span class="sidebar-section-title">Rooms</span>
+        <button id="new-room-btn" title="Create room">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="new-room-form">
+        <input id="new-room-input" type="text" maxlength="40" placeholder="room name" autocomplete="off" />
+        <button id="new-room-submit" title="Create">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="new-room-error"></div>
+      <ul id="room-list"></ul>
+    </div>
+    <div class="sidebar-section" style="margin-top:8px">
+      <div class="sidebar-section-header">
+        <span class="sidebar-section-title">Online</span>
+      </div>
+      <ul id="user-list"></ul>
+    </div>
+    <div class="sidebar-footer">
+      You're chatting as <strong id="footer-name">—</strong>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="topbar">
+      <div class="status-dot" id="status-dot"></div>
+      <div id="topbar-room">#general</div>
+      <div id="topbar-count"></div>
+    </div>
+    <div id="messages"></div>
+    <div id="empty-state">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+      <p>No messages yet — say hello!</p>
+    </div>
+    <div id="typing-row">
+      <div id="typing-text">
+        <div class="typing-dots"><span></span><span></span><span></span></div>
+        <span id="typing-label"></span>
+      </div>
+    </div>
+    <div id="input-area">
+      <div id="input-form">
+        <textarea id="msg-input" rows="1" placeholder="Message #general…" disabled></textarea>
+        <button id="send-btn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Theme ──────────────────────────────────────────────────────────
+const html = document.documentElement;
+function applyTheme(t) { html.setAttribute('data-theme', t); localStorage.setItem('relay-theme', t); }
+applyTheme(localStorage.getItem('relay-theme') || 'dark');
+document.getElementById('theme-btn').addEventListener('click', () => {
+  applyTheme(html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+});
+
+// ── Avatar colours ────────────────────────────────────────────────
+const AVATAR_DARK  = [['#7c6af7','#1e1a3c'],['#4ade80','#0e2e1a'],['#f472b6','#2e0e1e'],['#fb923c','#2e1a0e'],['#22d3ee','#0e2830'],['#a3e635','#1e2a0e'],['#e879f9','#2a0e2e'],['#fbbf24','#2e250e']];
+const AVATAR_LIGHT = [['#5b4ee8','#ede9fe'],['#16a34a','#dcfce7'],['#db2777','#fce7f3'],['#ea580c','#ffedd5'],['#0891b2','#cffafe'],['#65a30d','#ecfccb'],['#9333ea','#f3e8ff'],['#d97706','#fef3c7']];
+function avatarStyle(name) {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) & 0xffffffff;
+  const palette = html.getAttribute('data-theme') === 'light' ? AVATAR_LIGHT : AVATAR_DARK;
+  const [bg, fg] = palette[Math.abs(h) % palette.length];
+  return { bg, fg, initial: name[0].toUpperCase() };
+}
+
+// ── State ─────────────────────────────────────────────────────────
+let myName = '', ws = null, currentRoom = 'general', rooms = [];
+let typingUsers = new Set(), lastDate = null, lastAuthor = null;
+
+// ── DOM ───────────────────────────────────────────────────────────
+const modal        = document.getElementById('modal-backdrop');
+const nameInput    = document.getElementById('name-input');
+const nameError    = document.getElementById('name-error');
+const joinBtn      = document.getElementById('join-btn');
+const messagesEl   = document.getElementById('messages');
+const emptyState   = document.getElementById('empty-state');
+const msgInput     = document.getElementById('msg-input');
+const sendBtn      = document.getElementById('send-btn');
+const userList     = document.getElementById('user-list');
+const roomList     = document.getElementById('room-list');
+const statusDot    = document.getElementById('status-dot');
+const topbarRoom   = document.getElementById('topbar-room');
+const topbarCount  = document.getElementById('topbar-count');
+const footerName   = document.getElementById('footer-name');
+const typingText   = document.getElementById('typing-text');
+const typingLabel  = document.getElementById('typing-label');
+const newRoomBtn   = document.getElementById('new-room-btn');
+const newRoomForm  = document.getElementById('new-room-form');
+const newRoomInput = document.getElementById('new-room-input');
+const newRoomSubmit= document.getElementById('new-room-submit');
+const newRoomError = document.getElementById('new-room-error');
+
+// ── Join ──────────────────────────────────────────────────────────
+function attemptJoin() {
+  const name = nameInput.value.trim();
+  if (!name)           { nameError.textContent = 'Please enter a name.'; return; }
+  if (name.length < 2) { nameError.textContent = 'At least 2 characters.'; return; }
+  myName = name;
+  footerName.textContent = name;
+  modal.style.display = 'none';
+  loadRooms().then(() => connectToRoom('general'));
+}
+joinBtn.addEventListener('click', attemptJoin);
+nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') attemptJoin(); });
+
+// ── Rooms API ─────────────────────────────────────────────────────
+async function loadRooms() {
+  const res = await fetch('/api/rooms/');
+  const data = await res.json();
+  rooms = data.rooms;
+  renderRoomList();
+}
+
+function renderRoomList() {
+  roomList.innerHTML = rooms.map(r => `
+    <li data-slug="${esc(r.slug)}" class="${r.slug === currentRoom ? 'active' : ''}">
+      <span class="room-hash">#</span><span>${esc(r.name)}</span>
+    </li>`).join('');
+  roomList.querySelectorAll('li').forEach(li => {
+    li.addEventListener('click', () => { if (li.dataset.slug !== currentRoom) switchRoom(li.dataset.slug); });
+  });
+}
+
+newRoomBtn.addEventListener('click', () => {
+  newRoomForm.classList.toggle('open');
+  if (newRoomForm.classList.contains('open')) newRoomInput.focus();
+  newRoomError.textContent = '';
+  newRoomInput.value = '';
+});
+
+async function submitNewRoom() {
+  const name = newRoomInput.value.trim();
+  if (!name) { newRoomError.textContent = 'Enter a name.'; return; }
+  const res  = await fetch('/api/rooms/create/', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ name }),
+  });
+  const data = await res.json();
+  if (!res.ok) { newRoomError.textContent = data.error || 'Could not create room.'; return; }
+  newRoomForm.classList.remove('open');
+  newRoomInput.value = '';
+  newRoomError.textContent = '';
+  rooms.push(data);
+  rooms.sort((a, b) => a.name.localeCompare(b.name));
+  renderRoomList();
+  switchRoom(data.slug);
+}
+newRoomSubmit.addEventListener('click', submitNewRoom);
+newRoomInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitNewRoom();
+  if (e.key === 'Escape') { newRoomForm.classList.remove('open'); newRoomError.textContent = ''; }
+});
+
+// ── WebSocket ─────────────────────────────────────────────────────
+function connectToRoom(slug) {
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  currentRoom = slug;
+  topbarRoom.textContent = `#${slug}`;
+  msgInput.placeholder   = `Message #${slug}…`;
+  renderRoomList();
+  clearChat();
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws/${slug}/${encodeURIComponent(myName)}/`);
+  ws.addEventListener('open', () => {
+    statusDot.classList.add('connected');
+    msgInput.disabled = false; sendBtn.disabled = false; msgInput.focus();
+  });
+  ws.addEventListener('message', ({ data }) => {
+    const msg = JSON.parse(data);
+    if      (msg.type === 'history')      renderHistory(msg.messages);
+    else if (msg.type === 'message')      renderMessage(msg);
+    else if (msg.type === 'system')       renderSystem(msg.text);
+    else if (msg.type === 'users')        renderUsers(msg.users);
+    else if (msg.type === 'typing_start') onTypingStart(msg.username);
+    else if (msg.type === 'typing_stop')  onTypingStop(msg.username);
+  });
+  ws.addEventListener('close', () => {
+    statusDot.classList.remove('connected');
+    msgInput.disabled = true; sendBtn.disabled = true;
+    setTimeout(() => { if (currentRoom === slug) connectToRoom(slug); }, 2500);
+  });
+  ws.addEventListener('error', () => ws.close());
+}
+
+function switchRoom(slug) {
+  typingUsers.clear(); updateTypingUI(); connectToRoom(slug);
+}
+
+// ── Rendering ─────────────────────────────────────────────────────
+function clearChat() {
+  messagesEl.innerHTML = ''; lastDate = null; lastAuthor = null;
+  typingUsers.clear(); updateTypingUI(); updateEmptyState();
+}
+function updateEmptyState() {
+  emptyState.classList.toggle('visible', !messagesEl.querySelector('.msg, .msg-system'));
+}
+function fmtTime(iso) { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+function fmtDate(iso) {
+  const d = new Date(iso), now = new Date(), diff = (now - d) / 86400000;
+  if (diff < 1) return 'Today'; if (diff < 2) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+}
+function ensureDateDivider(iso) {
+  const label = fmtDate(iso);
+  if (label !== lastDate) {
+    lastDate = label;
+    const div = document.createElement('div');
+    div.className = 'date-divider'; div.innerHTML = `<span>${label}</span>`;
+    messagesEl.appendChild(div);
+  }
+}
+function renderHistory(msgs) { messagesEl.innerHTML = ''; lastDate = null; lastAuthor = null; msgs.forEach(renderMessage); updateEmptyState(); }
+function renderMessage(msg) {
+  emptyState.classList.remove('visible');
+  ensureDateDivider(msg.ts);
+  const isMine = msg.username === myName, sameGroup = msg.username === lastAuthor;
+  lastAuthor = msg.username;
+  const av = avatarStyle(msg.username);
+  const el = document.createElement('div');
+  el.className = `msg${isMine ? ' mine' : ''}`;
+  el.innerHTML = `
+    <div class="avatar" style="background:${av.bg};color:${av.fg};${sameGroup ? 'visibility:hidden;' : ''}">${av.initial}</div>
+    <div class="msg-body">
+      ${!sameGroup ? `<div class="msg-meta">
+        <span class="msg-author">${esc(msg.username)}${isMine ? ' <span style="color:var(--accent);font-size:10px">(you)</span>' : ''}</span>
+        <span class="msg-time">${fmtTime(msg.ts)}</span>
+      </div>` : ''}
+      <div class="msg-bubble">${esc(msg.text)}</div>
+    </div>`;
+  messagesEl.appendChild(el); scrollToBottom();
+}
+function renderSystem(text) {
+  lastAuthor = null;
+  const el = document.createElement('div');
+  el.className = 'msg-system'; el.innerHTML = `<span>${esc(text)}</span>`;
+  messagesEl.appendChild(el); updateEmptyState(); scrollToBottom();
+}
+function renderUsers(users) {
+  topbarCount.textContent = `${users.length} online`;
+  userList.innerHTML = users.map(u => `<li>
+    <div class="online-dot"></div><span>${esc(u)}</span>
+    ${u === myName ? '<span class="you-badge">you</span>' : ''}
+  </li>`).join('');
+}
+
+// ── Typing ────────────────────────────────────────────────────────
+function onTypingStart(u) { if (u !== myName) { typingUsers.add(u); updateTypingUI(); } }
+function onTypingStop(u)  { typingUsers.delete(u); updateTypingUI(); }
+function updateTypingUI() {
+  const others = [...typingUsers].filter(u => u !== myName);
+  if (!others.length) { typingText.classList.remove('visible'); return; }
+  const names = others.slice(0,2).map(esc).join(', ');
+  const suffix = others.length > 2 ? ` and ${others.length-2} others` : '';
+  typingLabel.textContent = `${names}${suffix} ${others.length===1?'is':'are'} typing…`;
+  typingText.classList.add('visible');
+}
+
+// ── Sending ───────────────────────────────────────────────────────
+let typingDebounce = null;
+function send() {
+  const text = msgInput.value.trim();
+  if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'message', text }));
+  msgInput.value = ''; msgInput.style.height = 'auto';
+}
+sendBtn.addEventListener('click', send);
+msgInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+msgInput.addEventListener('input', () => {
+  msgInput.style.height = 'auto'; msgInput.style.height = msgInput.scrollHeight + 'px';
+  if (msgInput.value.trim() && ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'typing' }));
+    clearTimeout(typingDebounce);
+    typingDebounce = setTimeout(() => { typingDebounce = null; }, 1800);
+  }
+});
+
+// ── Utils ─────────────────────────────────────────────────────────
+function scrollToBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+</script>
+</body>
+</html>
